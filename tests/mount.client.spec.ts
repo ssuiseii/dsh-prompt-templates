@@ -158,6 +158,15 @@ it('keeps the row when the launcher flag clears before candidates settle', async
     expect(contribution.available(session)).toBe(false)
     b.menu.set({ open: true })
     expect(contribution.available(session)).toBe(false)
+
+    // Opening seeds the menu groups through a still-closed snapshot after
+    // the launcher is set; that intermediate state must not retire the latch.
+    b.menu.set({ open: false })
+    b.launcher.set('command')
+    b.menu.set({ open: false })
+    b.menu.set({ open: true })
+    b.launcher.set(null)
+    expect(contribution.available(session)).toBe(true)
   } finally {
     await b.ctx.fiber.dispose()
   }

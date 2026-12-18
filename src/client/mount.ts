@@ -110,8 +110,14 @@ function registerUi(ctx: Context): void {
       const value = controller.launcher.getSnapshot()
       if (value !== null) latch.openedBy = value
     })
+    // Clear only on the open-to-closed edge: opening seeds the menu groups
+    // through a still-closed snapshot before the hit opens it, and that
+    // intermediate state must not retire the latch the launcher just set.
+    let wasOpen = controller.menu.getSnapshot().open
     const offMenu = controller.menu.subscribe(() => {
-      if (!controller.menu.getSnapshot().open) latch.openedBy = null
+      const open = controller.menu.getSnapshot().open
+      if (wasOpen && !open) latch.openedBy = null
+      wasOpen = open
     })
     launcherLatches.set(sessionId, latch)
     sessions.scope(sessionId)?.effect(() => () => {
