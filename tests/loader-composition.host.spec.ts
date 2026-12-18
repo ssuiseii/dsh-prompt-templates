@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import Include, { parseEntryYaml, type PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
+import LlmRuntime from '@deepseek-ai/dsh-llm'
 import SessionStore from '@deepseek-ai/dsh-session'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
@@ -74,6 +75,7 @@ describe('prompt-templates package through a real Loader composition', () => {
     await writeFile(configPath, [
       "- name: '@deepseek-ai/dsh-typert-registry'",
       "- name: '@deepseek-ai/dsh-session'",
+      "- name: '@deepseek-ai/dsh-llm'",
       ...rows.flatMap(row => [
         `- id: ${JSON.stringify(row.id)}`,
         `  name: ${JSON.stringify(row.name)}`,
@@ -91,6 +93,7 @@ describe('prompt-templates package through a real Loader composition', () => {
     const modules = new Map<string, unknown>([
       ['@deepseek-ai/dsh-typert-registry', TypertRegistry],
       ['@deepseek-ai/dsh-session', SessionStore],
+      ['@deepseek-ai/dsh-llm', LlmRuntime],
       ['@deepseek-ai/dsh-prompt-templates', PromptTemplatesController],
     ])
     context.loader.internal = {
@@ -118,6 +121,11 @@ describe('prompt-templates package through a real Loader composition', () => {
     const marker = remoteMethods(service).find(candidate => (candidate.exportName ?? candidate.method) === 'list')
     expect(marker).toBeDefined()
     expect(marker?.resources?.['session']?.({ sessionId: SessionId('bundle-main') })).toBe('bundle-main')
+    const enhanceMarker = remoteMethods(service).find(candidate => (candidate.exportName ?? candidate.method) === 'enhance')
+    expect(enhanceMarker).toBeDefined()
+    expect(enhanceMarker?.resources?.['session']?.({
+      sessionId: SessionId('bundle-main'), draft: 'x', mode: 'rapikan', includeContext: false,
+    })).toBe('bundle-main')
 
     context.sessions.create(SessionId('bundle-main'), { meta: { cwd: project } })
     const list = Reflect.get(service, marker?.method ?? '') as

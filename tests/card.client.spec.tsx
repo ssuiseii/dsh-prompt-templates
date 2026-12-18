@@ -107,6 +107,17 @@ describe('TemplateCard', () => {
     expect(store.getSnapshot()).toEqual({
       cardOpen: false,
       active: { templateName: 'review', placeholders: ['target'] },
+      enhanceStatus: 'idle',
+      enhanceMode: 'rapikan',
+      enhanceIncludeContext: false,
+      enhanceOriginal: '',
+      enhanceEnhanced: '',
+      enhanceChanges: [],
+      enhanceAddedPlaceholders: [],
+      enhanceDraftRev: 0,
+      enhanceHasReferences: false,
+      enhanceErrorMessage: null,
+      appliedOriginal: null,
     })
     expect(focusComposer).toHaveBeenCalledTimes(1)
   })

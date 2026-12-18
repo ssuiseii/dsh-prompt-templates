@@ -6,6 +6,20 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
         'promptTemplates/session-not-found': {
             readonly reason: string;
         };
+        /** The draft exceeds the configured character limit; shortening it resolves it. */
+        'prompt-templates/draft-too-large': {
+            readonly reason: string;
+            readonly limit: number;
+        };
+        /** The Session has no model route to enhance with; sending one message first resolves it. */
+        'prompt-templates/no-route': {
+            readonly reason: string;
+        };
+        /** The enhancement call or its output failed validation; the draft was left unchanged. */
+        'prompt-templates/enhance-failed': {
+            readonly reason: string;
+            readonly errors?: readonly string[];
+        };
     }
 }
 /** Root a prompt template was read from. */
@@ -43,5 +57,27 @@ export interface PromptTemplateCatalog {
 export interface PromptTemplatesListRequest {
     /** Session whose live working directory selects the project prompt root. */
     readonly sessionId: SessionId;
+}
+/** How one draft enhancement rewrites its input. */
+export type EnhanceMode = 'rapikan' | 'detail' | 'singkat';
+/** One draft enhancement for the Session whose model route performs the rewrite. */
+export interface PromptEnhanceRequest {
+    /** Session whose live model route performs the rewrite. */
+    readonly sessionId: SessionId;
+    /** Draft prompt text to rewrite; the host never stores it. */
+    readonly draft: string;
+    /** Rewrite mode: tidy, expand missing facts into placeholders, or compress. */
+    readonly mode: EnhanceMode;
+    /** Whether a bounded package of Session background joins the rewrite request. */
+    readonly includeContext: boolean;
+}
+/** One validated draft enhancement ready for a Client to preview. */
+export interface PromptEnhanceResult {
+    /** Rewritten prompt text, ready to replace the draft after preview. */
+    readonly enhanced: string;
+    /** One short note per meaningful change the rewrite made. */
+    readonly changes: readonly string[];
+    /** Placeholder names the rewrite added, in first-occurrence order; empty outside detail mode. */
+    readonly addedPlaceholders: readonly string[];
 }
 //# sourceMappingURL=types.d.ts.map

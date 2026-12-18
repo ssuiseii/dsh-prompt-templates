@@ -4,13 +4,15 @@ import type {
   TypertRemoteInfo,
   TypertRemoteMethod,
 } from '@deepseek-ai/dsh-typert-protocol'
-import type { PromptTemplateCatalog, PromptTemplatesListRequest } from '@deepseek-ai/dsh-prompt-templates/types'
+import type { PromptEnhanceRequest, PromptEnhanceResult, PromptTemplateCatalog, PromptTemplatesListRequest } from '@deepseek-ai/dsh-prompt-templates/types'
 
 declare module '@deepseek-ai/dsh-typert-protocol' {
   interface TypertRemoteNamespace$70726f6d707454656d706c61746573 {
+    enhance: (request: PromptEnhanceRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptEnhanceResult>>
     list: (request: PromptTemplatesListRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptTemplateCatalog>>
   }
   interface TypertRemoteMap {
+    'promptTemplates/enhance': (request: PromptEnhanceRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptEnhanceResult>>
     'promptTemplates/list': (request: PromptTemplatesListRequest, signal?: AbortSignal) => Promise<RemoteResult<PromptTemplateCatalog>>
   }
   interface TypertRemoteNamespaceMap {
@@ -19,6 +21,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
 }
 
 export declare const TYPERT_REMOTE: TypertRemoteInfo<{
+  readonly 'promptTemplates/enhance': TypertRemoteMethod<{ readonly 'request': PromptEnhanceRequest }, PromptEnhanceResult>
   readonly 'promptTemplates/list': TypertRemoteMethod<{ readonly 'request': PromptTemplatesListRequest }, PromptTemplateCatalog>
 }>
 export default TYPERT_REMOTE
