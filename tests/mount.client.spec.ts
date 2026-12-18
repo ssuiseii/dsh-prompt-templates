@@ -52,11 +52,12 @@ async function fixture(options: { failSlots?: boolean } = {}) {
   })
   actx.provide('conversation', { input: { for: () => ({ state: inputState, focus, notify }) } })
   const launcher = createSnapshotStore<string | null>('command')
+  const menu = createSnapshotStore({ open: false })
   let sessionOfThrows = false
   ctx.provide('inputTriggers', {
     sessionOf: (scope: Context) => {
       if (sessionOfThrows || scope !== actx) throw new Error('unretained scope')
-      return { launcher }
+      return { launcher, menu }
     },
   })
   ctx.provide('sessions', {
@@ -90,7 +91,7 @@ async function fixture(options: { failSlots?: boolean } = {}) {
   const entry = (slot: 'conversation.input.overlay' | 'conversation.input.dock', component: unknown) =>
     ctx.slots.entries(slot).find(candidate => candidate.component === component)
   return {
-    ctx, unmount, list, launcher, contributions, entry, remoteListeners, focus, notify,
+    ctx, unmount, list, launcher, menu, contributions, entry, remoteListeners, focus, notify,
     setSessionOfThrows: (value: boolean) => { sessionOfThrows = value },
   }
 }
@@ -128,6 +129,34 @@ it('gates the row to the programmatic command launcher', async () => {
     expect(contribution.available({ sessionId: 'missing' } as never)).toBe(false)
     b.launcher.set('command')
     b.setSessionOfThrows(true)
+    expect(contribution.available(session)).toBe(false)
+  } finally {
+    await b.ctx.fiber.dispose()
+  }
+})
+
+it('keeps the row when the launcher flag clears before candidates settle', async () => {
+  const b = await fixture()
+  try {
+    await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
+    // The slot inject runs when the composer renders, before any menu opens;
+    // that is what arms the launcher latch.
+    const cardEntry = b.entry('conversation.input.overlay', TemplateCard)
+    const actions = { openCard: vi.fn(), closeCard: vi.fn(), setActive: vi.fn(), clearActive: vi.fn() }
+    ;(cardEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
+    const contribution = b.contributions[0] as CommandContribution
+
+    // Launcher opens the menu, then the first draft track clears the flag
+    // while candidate building still awaits the Host catalog.
+    b.launcher.set('command')
+    b.menu.set({ open: true })
+    b.launcher.set(null)
+    expect(contribution.available(session)).toBe(true)
+
+    // Closing the menu retires the latch; a typed menu never reopens it.
+    b.menu.set({ open: false })
+    expect(contribution.available(session)).toBe(false)
+    b.menu.set({ open: true })
     expect(contribution.available(session)).toBe(false)
   } finally {
     await b.ctx.fiber.dispose()

@@ -83,17 +83,49 @@ function registerUi(ctx: Context): void {
   // The row belongs to the composer "+" card only: the launcher snapshot
   // names the programmatic source that opened the menu, so a typed `/`
   // menu (launcher null) and every other launcher keep the row out, and a
-  // typed `/template` stays unclaimed.
-  const available = (session: { sessionId: SessionId }): boolean => {
-    const actx = sessions.scope(session.sessionId)
-    if (actx === undefined) return false
+  // typed `/template` stays unclaimed. The launcher flag is one-shot: the
+  // first draft track after the menu opens clears it, while candidate
+  // building awaits the Host catalog before availability is consulted, so
+  // a cold catalog loses the flag before the gate reads it. A per-session
+  // latch subscribed before any menu opens remembers which launcher opened
+  // the current menu and clears when the menu closes.
+  const launcherLatches = new Map<SessionId, { openedBy: string | null }>()
+  const controllerOf = (sessionId: SessionId) => {
+    const actx = sessions.scope(sessionId)
+    if (actx === undefined) return undefined
     try {
-      return inputTriggers.sessionOf(actx).launcher.getSnapshot() === 'command'
+      return inputTriggers.sessionOf(actx)
     } catch {
       // sessionOf throws for a scope no retained Session generation owns;
       // an unresolvable Session offers no row.
-      return false
+      return undefined
     }
+  }
+  const watchLauncher = (sessionId: SessionId): void => {
+    if (launcherLatches.has(sessionId)) return
+    const controller = controllerOf(sessionId)
+    if (controller === undefined) return
+    const latch = { openedBy: controller.launcher.getSnapshot() }
+    const offLauncher = controller.launcher.subscribe(() => {
+      const value = controller.launcher.getSnapshot()
+      if (value !== null) latch.openedBy = value
+    })
+    const offMenu = controller.menu.subscribe(() => {
+      if (!controller.menu.getSnapshot().open) latch.openedBy = null
+    })
+    launcherLatches.set(sessionId, latch)
+    sessions.scope(sessionId)?.effect(() => () => {
+      offLauncher()
+      offMenu()
+      launcherLatches.delete(sessionId)
+    }, 'prompt-templates: launcher latch')
+  }
+  const available = (session: { sessionId: SessionId }): boolean => {
+    const controller = controllerOf(session.sessionId)
+    if (controller === undefined) return false
+    if (controller.launcher.getSnapshot() === 'command') return true
+    return launcherLatches.get(session.sessionId)?.openedBy === 'command'
+      && controller.menu.getSnapshot().open
   }
   ctx.effect(() => ctx.commandUi.register({
     name: 'template',
@@ -114,6 +146,7 @@ function registerUi(ctx: Context): void {
     name: 'conversation.input.overlay', id: 'prompt-templates-card', order: 4, locale: NS, store,
     inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): TemplateCardInjected => {
       captureActions(sessionId, actions)
+      watchLauncher(sessionId)
       cache.warm(sessionId)
       return {
         hooks: { catalog: cache.stateFor(sessionId) },
@@ -127,6 +160,7 @@ function registerUi(ctx: Context): void {
     name: 'conversation.input.dock', id: 'prompt-templates-placeholders', order: 30, locale: NS, store,
     inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): PlaceholderNavigatorInjected => {
       captureActions(sessionId, actions)
+      watchLauncher(sessionId)
       return {
         getInputState: () => conversationInput(sessionId)?.state.getSnapshot(),
         notify: (text) => { notify(sessionId, text) },
