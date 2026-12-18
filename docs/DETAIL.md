@@ -1,0 +1,3 @@
+Prompt templates turn a prompt you reuse into a Markdown file you pick from the composer's "+" card. Choose **Use template**, pick a template, and its text lands in the draft at the caret as ordinary editable text. Placeholders written as `[name]` are listed above the composer so you can fill each one in place before sending.
+
+Templates live in `.dsh/prompts` inside your project, or in `~/.dsh/prompts` for every project; a project template replaces a user template of the same name. Copy one of the [example templates](examples/audit.md) — [audit](examples/audit.md), [red-team](examples/red-team.md), or [code-review](examples/code-review.md) — into either folder and adapt the wording and placeholders to your own work.

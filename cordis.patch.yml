@@ -1,0 +1,3 @@
+- insert:
+    - id: prompt-templates
+      name: '@deepseek-ai/dsh-prompt-templates'

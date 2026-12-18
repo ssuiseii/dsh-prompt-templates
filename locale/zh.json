@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "将项目或用户 Markdown 文件中的提示词模板插入输入框，并就地填写其中的占位符。",
+    "detail": "docs/DETAIL.zh.md",
+    "title": "提示词模板"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "Insérez un modèle de prompt depuis les fichiers Markdown du projet ou de l’utilisateur dans le composeur et remplissez ses espaces réservés sur place.",
+    "detail": "docs/DETAIL.md",
+    "title": "Modèles de prompt"
+  }
+}

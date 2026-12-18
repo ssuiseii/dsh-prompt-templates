@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "Inserta una plantilla de prompt de archivos Markdown del proyecto o del usuario en el compositor y completa sus marcadores en el lugar.",
+    "detail": "docs/DETAIL.md",
+    "title": "Plantillas de prompt"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "Füge eine Prompt-Vorlage aus Markdown-Dateien des Projekts oder Benutzers in den Composer ein und fülle ihre Platzhalter an Ort und Stelle aus.",
+    "detail": "docs/DETAIL.md",
+    "title": "Prompt-Vorlagen"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "Insira um modelo de prompt de ficheiros Markdown do projeto ou do utilizador no compositor e preencha os seus marcadores no local.",
+    "detail": "docs/DETAIL.md",
+    "title": "Modelos de prompt"
+  }
+}

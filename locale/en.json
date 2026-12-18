@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "description": "Insert a prompt template from project or user Markdown files into the composer and fill its placeholders in place.",
+    "detail": "docs/DETAIL.md",
+    "title": "Prompt templates"
+  }
+}
