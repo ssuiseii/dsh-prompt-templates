@@ -1,4 +1,4 @@
-/** Declared store shared by the template card, the placeholder navigator, and the enhance preview. */
+/** Declared store shared by the template picker, the placeholder navigator, and the enhance preview. */
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-store'
 
 /** One inserted template whose placeholders the navigator tracks. */
@@ -12,7 +12,7 @@ export interface ActiveTemplateInstance {
 /** Rewrite style one enhance run asks the Host for. */
 export type EnhanceMode = 'rapikan' | 'detail' | 'singkat'
 
-/** Lifecycle of the enhance preview card. */
+/** Lifecycle of the enhance preview. */
 export type EnhanceStatus = 'idle' | 'running' | 'preview' | 'error'
 
 /** Draft snapshot one enhance run captured when it started. */
@@ -41,11 +41,11 @@ export interface EnhanceResultData {
 
 /** Viewing state shared across the prompt-template entries of one Session. */
 export interface PromptTemplatesState {
-  /** Whether the template card is open. */
+  /** Whether the template picker dialog is open. */
   cardOpen: boolean
   /** The last inserted template, or null before any pick or after dismissal. */
   active: ActiveTemplateInstance | null
-  /** Enhance card lifecycle; idle renders no card. */
+  /** Enhance preview lifecycle; idle renders no dialog. */
   enhanceStatus: EnhanceStatus
   /** Selected rewrite style; survives discards so the next run reuses it. */
   enhanceMode: EnhanceMode
@@ -98,7 +98,7 @@ function clearEnhanceRun(d: PromptTemplatesState): void {
 }
 
 /**
- * Declare the per-Session card, active-template, and enhance state.
+ * Declare the per-Session picker, active-template, and enhance state.
  * @returns the store handle shared by every prompt-template registration.
  */
 export function createPromptTemplatesStore(): EngineStoreHandle<PromptTemplatesState, PromptTemplatesActions> {
@@ -124,6 +124,8 @@ export function createPromptTemplatesStore(): EngineStoreHandle<PromptTemplatesS
       setActive: (d, active: ActiveTemplateInstance) => { d.active = active },
       clearActive: (d) => { d.active = null },
       startEnhance: (d, capture: EnhanceCapture) => {
+        // One dialog at a time: an enhance run retires the template picker.
+        d.cardOpen = false
         d.enhanceStatus = 'running'
         d.enhanceMode = capture.mode
         d.enhanceIncludeContext = capture.includeContext

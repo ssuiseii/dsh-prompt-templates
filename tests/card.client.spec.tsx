@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Template card behavior: catalog states, search filtering, keyboard and
- * pointer picking, insert failure, and focus return.
+ * Template picker dialog behavior: catalog states, search filtering,
+ * keyboard and pointer picking, insert failure, modal dismissal, and
+ * focus return.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en } from '../src/client/locales.ts'
 import type { CatalogState } from '../src/client/catalog.ts'
 import { createPromptTemplatesStore } from '../src/client/store.ts'
-import { TemplateCard, type TemplateCardProps } from '../src/client/TemplateCard.tsx'
+import { PromptTemplatesModalHost, type PromptTemplatesModalHostProps } from '../src/client/PromptTemplatesModalHost.tsx'
 
 // jsdom has no scrollIntoView; the card calls it on the highlighted row.
 Element.prototype.scrollIntoView = vi.fn()
@@ -63,22 +64,31 @@ function setup(options: {
     inputActions,
     useCatalog: bindSnapshotSelector(catalogStore),
     refresh,
+    setMode: vi.fn(),
+    setIncludeContext: vi.fn(),
+    enhanceAgain: vi.fn(),
+    cancelEnhance: vi.fn(),
+    discardEnhance: vi.fn(),
+    getInputState: () => inputStore.getSnapshot(),
     focusComposer,
     notify,
     t: makeTranslate(en),
-  } as unknown as TemplateCardProps
-  const view = render(<TemplateCard {...props} />)
+  } as unknown as PromptTemplatesModalHostProps
+  const view = render(<PromptTemplatesModalHost {...props} />)
   return { store, catalogStore, captureInsertion, insertText, refresh, focusComposer, notify, view }
 }
 
-describe('TemplateCard', () => {
+describe('Template picker dialog', () => {
   it('renders nothing while closed', () => {
     setup({ open: false })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('renders catalog rows with source markers and focuses search on open', () => {
-    setup()
+  it('renders catalog rows in a body-portaled dialog and focuses search on open', () => {
+    const { view } = setup()
+    const dialog = screen.getByRole('dialog', { name: 'Prompt templates' })
+    expect(document.body.contains(dialog)).toBe(true)
+    expect(view.container.contains(dialog)).toBe(false)
     expect(screen.getByRole('option', { name: /review/ })).toBeTruthy()
     expect(screen.getByRole('option', { name: /summarize/ })).toBeTruthy()
     expect(screen.getByText('Project')).toBeTruthy()
@@ -101,7 +111,7 @@ describe('TemplateCard', () => {
 
   it('picking inserts the body at the captured span, records the instance, closes, and refocuses', () => {
     const { store, captureInsertion, insertText, focusComposer } = setup()
-    fireEvent.mouseDown(screen.getByRole('option', { name: /review/ }))
+    fireEvent.click(screen.getByRole('option', { name: /review/ }))
     expect(captureInsertion).toHaveBeenCalledTimes(1)
     expect(insertText).toHaveBeenCalledWith('Review [target]', { start: 2, end: 2, draftRev: 0 })
     expect(store.getSnapshot()).toEqual({
@@ -119,14 +129,16 @@ describe('TemplateCard', () => {
       enhanceErrorMessage: null,
       appliedOriginal: null,
     })
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(focusComposer).toHaveBeenCalledTimes(1)
   })
 
-  it('a refused insert keeps the card open and notifies', () => {
+  it('a refused insert keeps the dialog open and notifies', () => {
     const { store, notify, focusComposer } = setup({ insertResult: false })
-    fireEvent.mouseDown(screen.getByRole('option', { name: /review/ }))
+    fireEvent.click(screen.getByRole('option', { name: /review/ }))
     expect(store.getSnapshot().cardOpen).toBe(true)
     expect(store.getSnapshot().active).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Prompt templates' })).toBeTruthy()
     expect(notify).toHaveBeenCalledWith('The template could not be inserted. The draft may have changed; try again.')
     expect(focusComposer).not.toHaveBeenCalled()
   })
@@ -170,13 +182,27 @@ describe('TemplateCard', () => {
         catalog: { templates: catalog.templates, diagnostics: [{ path: '/x/bad.md', message: 'no name' }] },
       },
     })
-    expect(screen.getByText('1 template file was skipped: no name')).toBeTruthy()
+    const summary = screen.getByText('1 template file was skipped')
+    expect(summary).toBeTruthy()
+    fireEvent.click(summary)
+    expect(screen.getByText('/x/bad.md: no name')).toBeTruthy()
   })
 
-  it('an outside pointer press closes without stealing focus', () => {
+  it('mask click and the footer Close button dismiss with focus return', () => {
     const { store, focusComposer } = setup()
-    fireEvent.pointerDown(document.body)
+    const dialog = screen.getByRole('dialog', { name: 'Prompt templates' })
+    const mask = dialog.parentElement?.firstElementChild
+    if (mask === null || mask === undefined) throw new Error('expected a modal mask')
+    fireEvent.click(mask)
     expect(store.getSnapshot().cardOpen).toBe(false)
-    expect(focusComposer).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(focusComposer).toHaveBeenCalledTimes(1)
+
+    act(() => { store.actions.openCard() })
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' })
+    expect(closeButtons).toHaveLength(2)
+    fireEvent.click(closeButtons[1] as HTMLElement)
+    expect(store.getSnapshot().cardOpen).toBe(false)
+    expect(focusComposer).toHaveBeenCalledTimes(2)
   })
 })

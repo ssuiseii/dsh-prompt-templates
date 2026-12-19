@@ -17,8 +17,8 @@ export declare const zh: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -40,6 +40,10 @@ export declare const zh: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -53,6 +57,7 @@ export declare const zh: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** Every dictionary key. */
 export type PromptTemplatesKey = keyof typeof zh;
@@ -81,8 +86,8 @@ export declare const ja: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -104,6 +109,10 @@ export declare const ja: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -117,6 +126,7 @@ export declare const ja: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** Spanish copy, checked against the English keys. */
 export declare const es: {
@@ -135,8 +145,8 @@ export declare const es: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -158,6 +168,10 @@ export declare const es: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -171,6 +185,7 @@ export declare const es: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** French copy, checked against the English keys. */
 export declare const fr: {
@@ -189,8 +204,8 @@ export declare const fr: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -212,6 +227,10 @@ export declare const fr: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -225,6 +244,7 @@ export declare const fr: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** German copy, checked against the English keys. */
 export declare const de: {
@@ -243,8 +263,8 @@ export declare const de: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -266,6 +286,10 @@ export declare const de: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -279,6 +303,7 @@ export declare const de: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** Russian copy, checked against the English keys. */
 export declare const ru: {
@@ -297,8 +322,8 @@ export declare const ru: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -320,6 +345,10 @@ export declare const ru: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -333,6 +362,7 @@ export declare const ru: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 /** Portuguese copy, checked against the English keys. */
 export declare const pt: {
@@ -351,8 +381,8 @@ export declare const pt: {
     noResults: string;
     'source.project': string;
     'source.user': string;
-    'diagnostics.one': string;
-    'diagnostics.many': string;
+    'diagnostics.summaryOne': string;
+    'diagnostics.summaryMany': string;
     'notice.insertFailed': string;
     'notice.fillFailed': string;
     'navigator.regionAria': string;
@@ -374,6 +404,10 @@ export declare const pt: {
     'enhance.original': string;
     'enhance.enhanced': string;
     'enhance.changes': string;
+    'enhance.tabs.aria': string;
+    'enhance.noChanges': string;
+    'enhance.copy': string;
+    'enhance.copied': string;
     'enhance.addedPlaceholders': string;
     'enhance.referencesNotice': string;
     'enhance.staleNotice': string;
@@ -387,5 +421,6 @@ export declare const pt: {
     'enhance.restoreRegionAria': string;
     'notice.enhanceApplyFailed': string;
     'notice.restoreFailed': string;
+    'notice.copyFailed': string;
 };
 //# sourceMappingURL=locales.d.ts.map
