@@ -13,10 +13,10 @@ import type { PromptTemplateCatalog } from '@deepseek-ai/dsh-prompt-templates/ty
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import { expect, it, vi } from 'vitest'
-import { EnhanceCard, EnhanceRestoreDock } from '../src/client/EnhanceCard.tsx'
+import { EnhanceRestoreDock } from '../src/client/EnhanceCard.tsx'
 import { inject, mountPromptTemplates } from '../src/client/mount.ts'
 import { PlaceholderNavigator } from '../src/client/PlaceholderNavigator.tsx'
-import { TemplateCard } from '../src/client/TemplateCard.tsx'
+import { PromptTemplatesModalHost } from '../src/client/PromptTemplatesModalHost.tsx'
 
 const REMOTE: TypertRemoteContribution = { package: '@deepseek-ai/dsh-prompt-templates', descriptors: [] }
 const sessionId = 's1' as SessionId
@@ -138,10 +138,8 @@ it('registers both contributions and all slot entries', async () => {
     expect(b.contributions.map(candidate => candidate.name)).toEqual(['template', 'enhance'])
     expect(typeof contributionNamed(b, 'enhance').label?.()).toBe('string')
     expect(typeof contributionNamed(b, 'enhance').description?.()).toBe('string')
-    expect(b.entry('conversation.input.overlay', TemplateCard))
-      .toMatchObject({ options: { id: 'prompt-templates-card', order: 4 }, locale: 'prompt-templates' })
-    expect(b.entry('conversation.input.overlay', EnhanceCard))
-      .toMatchObject({ options: { id: 'prompt-templates-enhance', order: 5 }, locale: 'prompt-templates' })
+    expect(b.entry('conversation.input.overlay', PromptTemplatesModalHost))
+      .toMatchObject({ options: { id: 'prompt-templates-modal', order: 4 }, locale: 'prompt-templates' })
     expect(b.entry('conversation.input.dock', PlaceholderNavigator))
       .toMatchObject({ options: { id: 'prompt-templates-placeholders', order: 30 }, locale: 'prompt-templates' })
     expect(b.entry('conversation.input.dock', EnhanceRestoreDock))
@@ -199,7 +197,7 @@ it('keeps both rows when the launcher flag clears before candidates settle', asy
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     // The slot inject runs when the composer renders, before any menu opens;
     // that is what arms the launcher latch.
-    const cardEntry = b.entry('conversation.input.overlay', TemplateCard)
+    const cardEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(cardEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, makeActions())
     const contribution = contributionNamed(b, 'template')
     const enhance = contributionNamed(b, 'enhance')
@@ -239,7 +237,7 @@ it('run opens the card through captured actions and warms the catalog', async ()
   const b = await fixture()
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
-    const cardEntry = b.entry('conversation.input.overlay', TemplateCard)
+    const cardEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     const actions = makeActions()
     const face = (cardEntry?.inject as (id: SessionId, bound: unknown) => {
       hooks: { catalog: { getSnapshot: () => unknown } }
@@ -259,7 +257,7 @@ it('enhance run captures the draft and settles the preview', async () => {
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(enhanceEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
     b.setDraft('make it better', 3)
 
@@ -283,7 +281,7 @@ it('enhance run captures reference presence for the preview notice', async () =>
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(enhanceEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
     b.setDraft('@notes.md hi', 1, [{
       occurrenceId: 1, source: 'test', ref: '@notes.md', offset: 0, length: 9,
@@ -302,7 +300,7 @@ it('enhance run surfaces the Remote failure message', async () => {
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(enhanceEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
     b.enhance.mockResolvedValue({
       ok: false,
@@ -325,7 +323,7 @@ it('enhance run settles as unavailable when the Remote method is missing', async
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(enhanceEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
     delete b.promptTemplates.enhance
     b.setDraft('make it better', 0)
@@ -344,7 +342,7 @@ it('a second enhance run aborts and supersedes the first', async () => {
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     ;(enhanceEntry?.inject as (id: SessionId, bound: unknown) => unknown)(sessionId, actions)
     const pending: { resolve: (value: unknown) => void; signal: AbortSignal }[] = []
     b.enhance.mockImplementation((_request: unknown, signal: AbortSignal) =>
@@ -376,7 +374,7 @@ it('cancel through the card face aborts the run and discards', async () => {
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     const face = (enhanceEntry?.inject as (id: SessionId, bound: unknown) => {
       cancelEnhance: () => void
     })(sessionId, actions)
@@ -404,7 +402,7 @@ it('enhance again re-runs against the original with the selected mode', async ()
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
     const actions = makeActions()
-    const enhanceEntry = b.entry('conversation.input.overlay', EnhanceCard)
+    const enhanceEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     const face = (enhanceEntry?.inject as (id: SessionId, bound: unknown) => {
       setMode: (mode: string) => void
       setIncludeContext: (value: boolean) => void
@@ -441,7 +439,7 @@ it('refetches the catalog on plugin-manager changes and connection resets', asyn
   const b = await fixture()
   try {
     await b.ctx.plugin({ inject: [...inject], apply: ctx => mountPromptTemplates(ctx, REMOTE) })
-    const cardEntry = b.entry('conversation.input.overlay', TemplateCard)
+    const cardEntry = b.entry('conversation.input.overlay', PromptTemplatesModalHost)
     const face = (cardEntry?.inject as (id: SessionId, bound: unknown) => {
       hooks: { catalog: { getSnapshot: () => { status: string } } }
     })(sessionId, makeActions())
@@ -465,8 +463,7 @@ it('disposal removes the contributions, the slot entries, and the Remote mount',
   expect(b.contributions).toHaveLength(2)
   await fiber.dispose()
   expect(b.contributions).toHaveLength(0)
-  expect(b.entry('conversation.input.overlay', TemplateCard)).toBeUndefined()
-  expect(b.entry('conversation.input.overlay', EnhanceCard)).toBeUndefined()
+  expect(b.entry('conversation.input.overlay', PromptTemplatesModalHost)).toBeUndefined()
   expect(b.entry('conversation.input.dock', PlaceholderNavigator)).toBeUndefined()
   expect(b.entry('conversation.input.dock', EnhanceRestoreDock)).toBeUndefined()
   expect(b.unmount).toHaveBeenCalledTimes(1)

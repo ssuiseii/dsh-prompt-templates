@@ -1,28 +1,28 @@
 /**
- * Enhance preview card in the composer overlay and the restore chip in
- * the composer dock. The card shows the captured draft beside its
- * rewrite and applies the rewrite only while the input revision still
- * matches the capture, so typing during a run is never overwritten; a
- * stale preview stays readable and copyable instead. Applying and
- * restoring both replace the whole draft through one revision-guarded
- * insert over the full detect-coordinate span, verified against the
- * published draft before either claims success.
+ * Enhance preview content for the centered prompt-templates dialog and
+ * the restore chip in the composer dock. The preview applies its
+ * rewrite only while the input revision still matches the capture, so
+ * typing during a run is never overwritten; a stale preview stays
+ * readable and copyable instead. Applying and restoring both replace
+ * the whole draft through one revision-guarded insert over the full
+ * detect-coordinate span, verified against the published draft before
+ * either claims success.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import {
-  IconCloseOutlineRegular, MenuSurface, useAnchoredMaxHeight,
-} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { InputState, TokenSpan } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { EnhanceMode, PromptTemplatesStore } from './store.ts'
+import type { EnhanceMode, EnhanceStatus, PromptTemplatesStore } from './store.ts'
 import css from './EnhanceCard.module.css'
-
-/** Design cap on the card height; the body scrolls past it. */
-const MAX_HEIGHT = 480
 
 /** Rewrite styles the picker offers, in display order. */
 const MODES: readonly EnhanceMode[] = ['rapikan', 'detail', 'singkat']
+
+/** Preview sections the tab row offers, in display order. */
+const TABS = ['enhance.enhanced', 'enhance.original', 'enhance.changes'] as const
+
+/** One preview section selected by the tab row. */
+export type EnhancePreviewTab = typeof TABS[number]
 
 /** Characters the editor strips from inserted text (its reference placeholders). */
 const STRIPPED_FROM_INSERT = /[\uE100-\uE11D\uFFFC]/gu
@@ -78,7 +78,7 @@ export function replaceWholeDraft(deps: ReplaceDraftDeps, text: string): boolean
   return deps.getState()?.draft === clean
 }
 
-/** Business callbacks injected into the enhance card entry. */
+/** Business callbacks injected into the modal host entry. */
 export interface EnhanceCardInjected {
   /**
    * Select the rewrite style; the next run uses it, nothing runs yet.
@@ -92,9 +92,9 @@ export interface EnhanceCardInjected {
   setIncludeContext: (includeContext: boolean) => void
   /** Re-run the rewrite against the captured original draft with the current selection. */
   enhanceAgain: () => void
-  /** Abort the in-flight run and close the card without touching the draft. */
+  /** Abort the in-flight run and close the preview without touching the draft. */
   cancelEnhance: () => void
-  /** Close the card and drop the preview without touching the draft. */
+  /** Close the preview and drop it without touching the draft. */
   discardEnhance: () => void
   /**
    * Read the Session's current input snapshot for one apply run.
@@ -110,22 +110,62 @@ export interface EnhanceCardInjected {
   notify: (text: string) => void
 }
 
-/** Full card props: overlay runtime share + declared store + injected face + locale seat. */
+/** Full preview props: overlay runtime share + declared store + injected face + locale seat. */
 export type EnhanceCardProps = PropsRuntime<'conversation.input.overlay'>
   & PropsStore<PromptTemplatesStore>
   & InjectFace<EnhanceCardInjected>
   & PropsLocale<'prompt-templates'>
 
+/** Preview state and commands the dialog body and footer share. */
+export interface EnhancePreviewController {
+  /** Current run lifecycle. */
+  status: EnhanceStatus
+  /** Selected rewrite style. */
+  mode: EnhanceMode
+  /** Whether runs include bounded session context. */
+  includeContext: boolean
+  /** Draft text the current run captured. */
+  original: string
+  /** Rewritten text of the settled run. */
+  enhanced: string
+  /** Change notes of the settled run. */
+  changes: readonly string[]
+  /** Placeholder names the settled run added. */
+  addedPlaceholders: readonly string[]
+  /** Whether the captured draft held reference chips. */
+  hasReferences: boolean
+  /** Host failure message of the current run, or null outside the error state. */
+  errorMessage: string | null
+  /** Whether the live draft revision moved past the capture. */
+  stale: boolean
+  /** Whether the last apply attempt failed verification. */
+  applyFailed: boolean
+  /** Whether the enhanced text was copied during this preview. */
+  copied: boolean
+  /** Preview section currently shown. */
+  tab: EnhancePreviewTab
+  /**
+   * Show one preview section.
+   * @param tab - section to show.
+   */
+  setTab: (tab: EnhancePreviewTab) => void
+  /** Cancel a running enhance or discard a settled preview. */
+  dismiss: () => void
+  /** Apply the rewrite when the draft revision still matches the capture. */
+  apply: () => void
+  /** Copy the enhanced text to the clipboard. */
+  copyEnhanced: () => void
+}
+
 /**
- * Render the enhance preview while a run is active.
+ * Bind the enhance preview state and commands for the dialog host.
  * @param props - runtime, store, injected, and locale shares.
- * @returns the card, or null while idle.
+ * @returns the preview controller.
  */
-export function EnhanceCard({
+export function useEnhancePreviewController({
   useStore, actions, useInput, inputActions,
-  setMode, setIncludeContext, enhanceAgain, cancelEnhance, discardEnhance,
-  getInputState, focusComposer, notify, t,
-}: EnhanceCardProps) {
+  cancelEnhance, discardEnhance, getInputState, notify, t,
+}: EnhanceCardProps): EnhancePreviewController {
   const status = useStore(state => state.enhanceStatus)
   const mode = useStore(state => state.enhanceMode)
   const includeContext = useStore(state => state.enhanceIncludeContext)
@@ -139,20 +179,20 @@ export function EnhanceCard({
   const errorMessage = useStore(state => state.enhanceErrorMessage)
   const liveRev = useInput(state => state.draftRev)
   const [applyFailed, setApplyFailed] = useState(false)
-  const cardRef = useRef<HTMLDivElement>(null)
-  // The card is bottom-anchored above the composer; clamp the design cap
-  // to the space above it, re-measured as the preview content changes.
-  const maxHeight = useAnchoredMaxHeight(cardRef, MAX_HEIGHT, `${status}:${enhanced.length}`)
-  // A fresh run or result clears the previous apply failure note.
-  useEffect(() => { setApplyFailed(false) }, [status, enhanced])
-
-  if (status === 'idle') return null
+  const [copied, setCopied] = useState(false)
+  const [tab, setTab] = useState<EnhancePreviewTab>('enhance.enhanced')
+  // A fresh run or result returns to the result section and clears the
+  // previous apply and copy notes.
+  useEffect(() => {
+    setApplyFailed(false)
+    setCopied(false)
+    setTab('enhance.enhanced')
+  }, [status, enhanced])
 
   const stale = status === 'preview' && liveRev !== capturedRev
   const dismiss = (): void => {
     if (status === 'running') cancelEnhance()
     else discardEnhance()
-    focusComposer()
   }
   const apply = (): void => {
     // The revision guard is re-read at click time: typing after the last
@@ -178,123 +218,178 @@ export function EnhanceCard({
       }
       actions.setActive({ templateName: active?.templateName ?? t('enhance.title'), placeholders: merged })
     }
-    focusComposer()
   }
-  const onKeyDown = (ev: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (ev.key !== 'Escape') return
-    ev.preventDefault()
-    dismiss()
+  const copyEnhanced = (): void => {
+    void (async () => {
+      try {
+        await navigator.clipboard.writeText(enhanced)
+        setCopied(true)
+      } catch {
+        notify(t('notice.copyFailed'))
+      }
+    })()
   }
+  return {
+    status, mode, includeContext, original, enhanced, changes, addedPlaceholders,
+    hasReferences, errorMessage, stale, applyFailed, copied, tab, setTab,
+    dismiss, apply, copyEnhanced,
+  }
+}
 
+/** Preview body props: the shared controller plus selection callbacks and locale seat. */
+export interface EnhancePreviewBodyProps {
+  /** Preview state and commands from the dialog host. */
+  controller: EnhancePreviewController
+  /**
+   * Select the rewrite style; the next run uses it, nothing runs yet.
+   * @param mode - chosen rewrite style.
+   */
+  setMode: (mode: EnhanceMode) => void
+  /**
+   * Select whether runs include bounded session context.
+   * @param includeContext - chosen toggle value.
+   */
+  setIncludeContext: (includeContext: boolean) => void
+  /** Locale seat for the preview copy. */
+  t: EnhanceCardProps['t']
+}
+
+/**
+ * Render the enhance controls, section tabs, and the selected section.
+ * @param props - controller, selection callbacks, and locale seat.
+ * @returns the preview body.
+ */
+export function EnhancePreviewBody({ controller, setMode, setIncludeContext, t }: EnhancePreviewBodyProps) {
+  const {
+    status, mode, includeContext, original, enhanced, changes, addedPlaceholders,
+    hasReferences, errorMessage, stale, applyFailed, tab, setTab,
+  } = controller
+  const tabId = (candidate: EnhancePreviewTab): string => candidate.slice('enhance.'.length)
+  const moveTab = (delta: number): void => {
+    const from = TABS.indexOf(tab)
+    const next = TABS[(from + delta + TABS.length) % TABS.length] as EnhancePreviewTab
+    setTab(next)
+  }
+  const onTabKeyDown = (ev: React.KeyboardEvent<HTMLDivElement>): void => {
+    switch (ev.key) {
+      case 'ArrowRight':
+        ev.preventDefault()
+        moveTab(1)
+        return
+      case 'ArrowLeft':
+        ev.preventDefault()
+        moveTab(-1)
+        return
+      case 'Home':
+        ev.preventDefault()
+        setTab('enhance.enhanced')
+        return
+      case 'End':
+        ev.preventDefault()
+        setTab('enhance.changes')
+        return
+      default:
+    }
+  }
   return (
-    <MenuSurface
-      ref={cardRef}
-      className={css.card}
-      style={{ maxHeight }}
-      aria-label={t('enhance.card.aria')}
-      onKeyDown={onKeyDown}
-    >
-      <div className={css.header}>
-        <span className={css.title}>{t('enhance.title')}</span>
-        <button
-          type="button"
-          className={css.headerButton}
-          aria-label={t('close')}
-          title={t('close')}
-          onClick={dismiss}
-        >
-          <IconCloseOutlineRegular size={14} />
-        </button>
-      </div>
-      <div className={css.controls}>
-        <div className={css.modeGroup} role="group" aria-label={t('enhance.mode.aria')}>
-          {MODES.map(candidate => (
+    <div className={css.root}>
+      <div className={css.sticky}>
+        <div className={css.controls}>
+          <div className={css.modeGroup} role="group" aria-label={t('enhance.mode.aria')}>
+            {MODES.map(candidate => (
+              <button
+                key={candidate}
+                type="button"
+                aria-pressed={candidate === mode}
+                className={clsx(css.modeButton, candidate === mode && css.modeButtonActive)}
+                onClick={() => { setMode(candidate) }}
+              >
+                {t(`enhance.mode.${candidate}`)}
+              </button>
+            ))}
+          </div>
+          <label className={css.contextToggle}>
+            <input
+              type="checkbox"
+              checked={includeContext}
+              onChange={(ev) => { setIncludeContext(ev.currentTarget.checked) }}
+            />
+            <span>{t('enhance.context.label')}</span>
+          </label>
+        </div>
+        <div className={css.contextHint}>{t('enhance.context.hint')}</div>
+        <div className={css.tabs} role="tablist" aria-label={t('enhance.tabs.aria')} onKeyDown={onTabKeyDown}>
+          {TABS.map(candidate => (
             <button
               key={candidate}
               type="button"
-              aria-pressed={candidate === mode}
-              className={clsx(css.modeButton, candidate === mode && css.modeButtonActive)}
-              onClick={() => { setMode(candidate) }}
+              role="tab"
+              id={`prompt-enhance-tab-${tabId(candidate)}`}
+              aria-selected={candidate === tab}
+              aria-controls={`prompt-enhance-panel-${tabId(candidate)}`}
+              tabIndex={candidate === tab ? 0 : -1}
+              className={clsx(css.tab, candidate === tab && css.tabActive)}
+              onClick={() => { setTab(candidate) }}
             >
-              {t(`enhance.mode.${candidate}`)}
+              {t(candidate)}
             </button>
           ))}
         </div>
-        <label className={css.contextToggle}>
-          <input
-            type="checkbox"
-            checked={includeContext}
-            onChange={(ev) => { setIncludeContext(ev.currentTarget.checked) }}
-          />
-          <span>{t('enhance.context.label')}</span>
-        </label>
-      </div>
-      <div className={css.contextHint}>{t('enhance.context.hint')}</div>
-      <div className={css.body}>
-        {status === 'running' && (
-          <div className={css.status} role="status">{t('enhance.running')}</div>
-        )}
         {status === 'error' && (
           <div className={css.error} role="alert">
             <span className={css.errorText}>{t('enhance.error.title')}: {errorMessage}</span>
           </div>
         )}
-        <div className={css.sectionLabel}>{t('enhance.original')}</div>
-        <div className={css.textBlock}>{original}</div>
-        {status === 'preview' && (
+        {status === 'preview' && hasReferences && (
+          <div className={css.notice} role="status">{t('enhance.referencesNotice')}</div>
+        )}
+        {status === 'preview' && stale && (
+          <div className={css.notice} role="status">{t('enhance.staleNotice')}</div>
+        )}
+        {applyFailed && (
+          <div className={css.error} role="alert">
+            <span className={css.errorText}>{t('notice.enhanceApplyFailed')}</span>
+          </div>
+        )}
+      </div>
+      <div
+        role="tabpanel"
+        id={`prompt-enhance-panel-${tabId(tab)}`}
+        aria-labelledby={`prompt-enhance-tab-${tabId(tab)}`}
+        className={css.panel}
+      >
+        {tab === 'enhance.enhanced' && status === 'running' && (
+          <div className={css.progress} role="status">
+            <span className={css.spinner} aria-hidden="true" />
+            <span>{t('enhance.running')}</span>
+          </div>
+        )}
+        {tab === 'enhance.enhanced' && status === 'preview' && (
           <>
-            <div className={css.sectionLabel}>{t('enhance.enhanced')}</div>
             <div className={css.textBlock}>{enhanced}</div>
-            {changes.length > 0 && (
-              <>
-                <div className={css.sectionLabel}>{t('enhance.changes')}</div>
-                <ul className={css.changes}>
-                  {changes.map((change, index) => (
-                    <li key={index}>{change}</li>
-                  ))}
-                </ul>
-              </>
-            )}
             {addedPlaceholders.length > 0 && (
               <div className={css.notice} role="status">
                 {t('enhance.addedPlaceholders', { names: addedPlaceholders.map(name => `[${name}]`).join(', ') })}
               </div>
             )}
-            {hasReferences && (
-              <div className={css.notice} role="status">{t('enhance.referencesNotice')}</div>
-            )}
-            {stale && (
-              <div className={css.notice} role="status">{t('enhance.staleNotice')}</div>
-            )}
-            {applyFailed && (
-              <div className={css.error} role="alert">
-                <span className={css.errorText}>{t('notice.enhanceApplyFailed')}</span>
-              </div>
-            )}
           </>
+        )}
+        {tab === 'enhance.original' && <div className={css.textBlock}>{original}</div>}
+        {tab === 'enhance.changes' && status === 'preview' && changes.length > 0 && (
+          <ul className={css.changes}>
+            {changes.map((change, index) => (
+              <li key={index}>{change}</li>
+            ))}
+          </ul>
+        )}
+        {tab === 'enhance.changes' && status === 'running' && (
+          <div className={css.status} role="status">{t('enhance.running')}</div>
+        )}
+        {tab === 'enhance.changes' && status !== 'running' && changes.length === 0 && (
+          <div className={css.status}>{t('enhance.noChanges')}</div>
         )}
       </div>
-      <div className={css.footer}>
-        {status === 'running' && (
-          <button type="button" className={css.button} onClick={dismiss}>{t('enhance.cancel')}</button>
-        )}
-        {status === 'error' && (
-          <>
-            <button type="button" className={css.primaryButton} onClick={() => { enhanceAgain() }}>{t('retry')}</button>
-            <button type="button" className={css.button} onClick={dismiss}>{t('enhance.discard')}</button>
-          </>
-        )}
-        {status === 'preview' && (
-          <>
-            {!stale && (
-              <button type="button" className={css.primaryButton} onClick={apply}>{t('enhance.apply')}</button>
-            )}
-            <button type="button" className={css.button} onClick={() => { enhanceAgain() }}>{t('enhance.again')}</button>
-            <button type="button" className={css.button} onClick={dismiss}>{t('enhance.discard')}</button>
-          </>
-        )}
-      </div>
-    </MenuSurface>
+    </div>
   )
 }
 

@@ -19,13 +19,15 @@ import type {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RemoteResult, TypertRemoteContribution } from '@deepseek-ai/dsh-typert-protocol'
 import { createCatalogCache } from './catalog.ts'
-import { EnhanceCard, EnhanceRestoreDock, type EnhanceCardInjected, type EnhanceRestoreInjected } from './EnhanceCard.tsx'
+import { EnhanceRestoreDock, type EnhanceRestoreInjected } from './EnhanceCard.tsx'
 import { en, ja, es, fr, de, ru, pt, NS, zh } from './locales.ts'
 import { PlaceholderNavigator, type PlaceholderNavigatorInjected } from './PlaceholderNavigator.tsx'
 import {
+  PromptTemplatesModalHost, type PromptTemplatesModalHostInjected,
+} from './PromptTemplatesModalHost.tsx'
+import {
   createPromptTemplatesStore, type EnhanceCapture, type EnhanceMode, type PromptTemplatesStore,
 } from './store.ts'
-import { TemplateCard, type TemplateCardInjected } from './TemplateCard.tsx'
 
 declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
@@ -272,36 +274,14 @@ function registerUi(ctx: Context): void {
   }), 'prompt-templates: Enhance prompt action')
 
   ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
-    name: 'conversation.input.overlay', id: 'prompt-templates-card', order: 4, locale: NS, store,
-    inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): TemplateCardInjected => {
+    name: 'conversation.input.overlay', id: 'prompt-templates-modal', order: 4, locale: NS, store,
+    inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): PromptTemplatesModalHostInjected => {
       captureActions(sessionId, actions)
       watchLauncher(sessionId)
       cache.warm(sessionId)
       return {
         hooks: { catalog: cache.stateFor(sessionId) },
         refresh: () => { cache.refresh(sessionId) },
-        focusComposer: () => { focusComposer(sessionId) },
-        notify: (text) => { notify(sessionId, text) },
-      }
-    },
-  }, TemplateCard))
-  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
-    name: 'conversation.input.dock', id: 'prompt-templates-placeholders', order: 30, locale: NS, store,
-    inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): PlaceholderNavigatorInjected => {
-      captureActions(sessionId, actions)
-      watchLauncher(sessionId)
-      return {
-        getInputState: () => conversationInput(sessionId)?.state.getSnapshot(),
-        notify: (text) => { notify(sessionId, text) },
-      }
-    },
-  }, PlaceholderNavigator))
-  ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
-    name: 'conversation.input.overlay', id: 'prompt-templates-enhance', order: 5, locale: NS, store,
-    inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): EnhanceCardInjected => {
-      captureActions(sessionId, actions)
-      watchLauncher(sessionId)
-      return {
         setMode: (mode) => {
           enhancePrefs.set(sessionId, { ...prefsFor(sessionId), mode })
           actions.setEnhanceMode(mode)
@@ -318,7 +298,18 @@ function registerUi(ctx: Context): void {
         notify: (text) => { notify(sessionId, text) },
       }
     },
-  }, EnhanceCard))
+  }, PromptTemplatesModalHost))
+  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock', id: 'prompt-templates-placeholders', order: 30, locale: NS, store,
+    inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): PlaceholderNavigatorInjected => {
+      captureActions(sessionId, actions)
+      watchLauncher(sessionId)
+      return {
+        getInputState: () => conversationInput(sessionId)?.state.getSnapshot(),
+        notify: (text) => { notify(sessionId, text) },
+      }
+    },
+  }, PlaceholderNavigator))
   ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'prompt-templates-enhance-restore', order: 31, locale: NS, store,
     inject: (sessionId: SessionId, actions: BoundActions<PromptTemplatesStore>): EnhanceRestoreInjected => {

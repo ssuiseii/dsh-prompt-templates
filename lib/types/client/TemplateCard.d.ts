@@ -2,7 +2,7 @@ import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store';
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots/client';
 import type { CatalogState } from './catalog.ts';
 import type { PromptTemplatesStore } from './store.ts';
-/** Business callbacks and the catalog source injected into the card entry. */
+/** Business callbacks and the catalog source injected into the modal host entry. */
 export interface TemplateCardInjected {
     hooks: {
         catalog: ObservableSnapshot<CatalogState>;
@@ -17,12 +17,15 @@ export interface TemplateCardInjected {
      */
     notify: (text: string) => void;
 }
-/** Full card props: overlay runtime share + declared store + injected face + locale seat. */
-export type TemplateCardProps = PropsRuntime<'conversation.input.overlay'> & PropsStore<PromptTemplatesStore> & InjectFace<TemplateCardInjected> & PropsLocale<'prompt-templates'>;
+/** Picker content props: runtime share + declared store + injected face + locale seat + close command. */
+export type TemplatePickerProps = PropsRuntime<'conversation.input.overlay'> & PropsStore<PromptTemplatesStore> & InjectFace<TemplateCardInjected> & PropsLocale<'prompt-templates'> & {
+    /** Close the picker dialog without changing the draft. */
+    onClose: () => void;
+};
 /**
- * Render the template card while the store holds it open.
- * @param props - runtime, store, injected, and locale shares.
- * @returns the card, or null while closed.
+ * Render the searchable template list inside the dialog scroll region.
+ * @param props - runtime, store, injected, locale, and close shares.
+ * @returns the picker content.
  */
-export declare function TemplateCard({ useStore, actions, inputActions, useCatalog, refresh, focusComposer, notify, t, }: TemplateCardProps): import("react").JSX.Element | null;
+export declare function TemplatePicker({ actions, inputActions, useCatalog, refresh, notify, t, onClose, }: TemplatePickerProps): import("react").JSX.Element;
 //# sourceMappingURL=TemplateCard.d.ts.map

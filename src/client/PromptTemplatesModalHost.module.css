@@ -1,0 +1,51 @@
+/* Centered dialog frame shared by the template picker and enhance preview. */
+
+.dialog {
+  width: min(560px, 100%);
+  max-height: 100%;
+}
+
+.content {
+  min-height: 0;
+  overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+}
+
+.button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0.5px solid var(--dsw-alias-border-inverted);
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+.primaryButton {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0.5px solid var(--dsw-alias-state-business-primary);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:hover,
+  .primaryButton:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.button:focus-visible,
+.primaryButton:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}

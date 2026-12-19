@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Enhance preview card and restore chip behavior: per-state rendering,
+ * Enhance preview dialog and restore chip behavior: per-state rendering,
  * the draftRev race, verified whole-draft apply, reference-chip notice,
  * error surfacing, and the restore round-trip against a driven editor
  * model.
@@ -14,9 +14,11 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { en } from '../src/client/locales.ts'
 import { createPromptTemplatesStore, type EnhanceCapture, type EnhanceResultData } from '../src/client/store.ts'
 import {
-  EnhanceCard, EnhanceRestoreDock, replaceWholeDraft,
-  type EnhanceCardProps, type EnhanceRestoreProps,
+  EnhanceRestoreDock, replaceWholeDraft,
+  type EnhanceRestoreProps,
 } from '../src/client/EnhanceCard.tsx'
+import { PromptTemplatesModalHost, type PromptTemplatesModalHostProps } from '../src/client/PromptTemplatesModalHost.tsx'
+import type { CatalogState } from '../src/client/catalog.ts'
 
 afterEach(cleanup)
 
@@ -76,12 +78,17 @@ function setup(options: {
   const cancelEnhance = vi.fn(() => { store.actions.discardEnhance() })
   const discardEnhance = vi.fn(() => { store.actions.discardEnhance() })
   const getInputState = () => inputStore.getSnapshot()
+  const catalogStore = createSnapshotStore<CatalogState>({ status: 'idle' })
+  const writeText = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   const cardProps = {
     sessionId: sid('s1'),
     useStore: bindSnapshotSelector(store),
     actions: store.actions,
     useInput: bindSnapshotSelector(inputStore),
     inputActions,
+    useCatalog: bindSnapshotSelector(catalogStore),
+    refresh: vi.fn(),
     setMode,
     setIncludeContext,
     enhanceAgain,
@@ -91,7 +98,7 @@ function setup(options: {
     focusComposer,
     notify,
     t: makeTranslate(en),
-  } as unknown as EnhanceCardProps
+  } as unknown as PromptTemplatesModalHostProps
   const restoreProps = {
     sessionId: sid('s1'),
     useStore: bindSnapshotSelector(store),
@@ -105,7 +112,7 @@ function setup(options: {
   } as unknown as EnhanceRestoreProps
   const view = render(
     <>
-      <EnhanceCard {...cardProps} />
+      <PromptTemplatesModalHost {...cardProps} />
       <EnhanceRestoreDock {...restoreProps} />
     </>,
   )
@@ -116,14 +123,15 @@ function setup(options: {
     })
   }
   return {
-    store, inputStore, insertText, mode, focusComposer, notify,
+    store, inputStore, insertText, mode, focusComposer, notify, writeText,
     setMode, setIncludeContext, enhanceAgain, cancelEnhance, discardEnhance, toPreview, view,
   }
 }
 
-describe('EnhanceCard', () => {
-  it('renders nothing while idle', () => {
+describe('Enhance preview dialog', () => {
+  it('renders no dialog while idle', () => {
     setup()
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByText('Enhancing your draft…')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Restore original' })).toBeNull()
@@ -132,26 +140,38 @@ describe('EnhanceCard', () => {
   it('running shows progress and the original; Cancel closes without touching the draft', () => {
     const { store, inputStore, insertText, cancelEnhance, focusComposer } = setup()
     act(() => { store.actions.startEnhance(capture()) })
+    expect(screen.getByRole('dialog', { name: 'Enhance prompt' })).toBeTruthy()
     expect(screen.getByText('Enhancing your draft…')).toBeTruthy()
+    expect(screen.queryByText('make it better')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Original' }))
     expect(screen.getByText('make it better')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(cancelEnhance).toHaveBeenCalledTimes(1)
     expect(store.getSnapshot().enhanceStatus).toBe('idle')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByText('Enhancing your draft…')).toBeNull()
     expect(insertText).not.toHaveBeenCalled()
     expect(inputStore.getSnapshot().draft).toBe('make it better')
     expect(focusComposer).toHaveBeenCalledTimes(1)
   })
 
-  it('preview shows original, enhanced, changes, and added placeholders', () => {
-    const { toPreview } = setup()
+  it('preview tabs show enhanced, original, and changes one section at a time', () => {
+    const { toPreview, view } = setup()
     toPreview({}, { ...RESULT, addedPlaceholders: ['target', 'chain'] })
-    expect(screen.getByText('Original')).toBeTruthy()
-    expect(screen.getByText('make it better')).toBeTruthy()
-    expect(screen.getByText('Enhanced')).toBeTruthy()
+    const dialog = screen.getByRole('dialog', { name: 'Enhance prompt' })
+    expect(document.body.contains(dialog)).toBe(true)
+    expect(view.container.contains(dialog)).toBe(false)
+    expect(screen.getByRole('tab', { name: 'Enhanced' }).getAttribute('aria-selected')).toBe('true')
     expect(screen.getByText('Make it better, please.')).toBeTruthy()
-    expect(screen.getByText('Capitalized the first word')).toBeTruthy()
+    expect(screen.queryByText('make it better')).toBeNull()
+    expect(screen.queryByText('Capitalized the first word')).toBeNull()
     expect(screen.getByText('New placeholders to fill in: [target], [chain]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'Original' }))
+    expect(screen.getByText('make it better')).toBeTruthy()
+    expect(screen.queryByText('Make it better, please.')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Changes' }))
+    expect(screen.getByText('Capitalized the first word')).toBeTruthy()
+    expect(screen.queryByText('make it better')).toBeNull()
     expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Enhance again' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy()
@@ -179,6 +199,7 @@ describe('EnhanceCard', () => {
     expect(inputStore.getSnapshot().draft).toBe('Make it better, please.')
     expect(store.getSnapshot().enhanceStatus).toBe('idle')
     expect(store.getSnapshot().appliedOriginal).toBe('make it better')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Restore original' })).toBeTruthy()
     expect(focusComposer).toHaveBeenCalledTimes(1)
@@ -213,14 +234,18 @@ describe('EnhanceCard', () => {
     })
   })
 
-  it('typing during enhance makes the preview stale and never gets overwritten', () => {
-    const { inputStore, insertText, toPreview } = setup()
+  it('typing during enhance makes the preview stale, copyable, and never overwritten', async () => {
+    const { inputStore, insertText, writeText, toPreview } = setup()
     toPreview()
     act(() => { inputStore.set(baseState('make it better and more', 1)) })
     expect(screen.getByText(/The draft changed while enhancing/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
-    // The enhanced text stays on screen for manual copying.
+    // The enhanced text stays on screen and copies without applying.
     expect(screen.getByText('Make it better, please.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy enhanced text' }))
+    expect(writeText).toHaveBeenCalledWith('Make it better, please.')
+    await act(async () => { await Promise.resolve() })
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy()
     expect(insertText).not.toHaveBeenCalled()
     expect(inputStore.getSnapshot().draft).toBe('make it better and more')
   })
@@ -300,11 +325,13 @@ describe('EnhanceCard', () => {
     toPreview()
     fireEvent.click(screen.getByRole('button', { name: 'Enhance again' }))
     expect(screen.getByText('Second rewrite.')).toBeTruthy()
+    expect(screen.queryByText('make it better')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Original' }))
     expect(screen.getByText('make it better')).toBeTruthy()
     expect(store.getSnapshot().enhanceOriginal).toBe('make it better')
   })
 
-  it('Discard and Escape close without touching the draft', () => {
+  it('Discard, Escape, and mask click close without touching the draft', () => {
     const { store, inputStore, insertText, discardEnhance, focusComposer, toPreview } = setup()
     toPreview()
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
@@ -315,9 +342,20 @@ describe('EnhanceCard', () => {
     expect(focusComposer).toHaveBeenCalledTimes(1)
 
     toPreview()
-    fireEvent.keyDown(screen.getByText('Enhance prompt'), { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Enhance prompt' }), { key: 'Escape' })
     expect(store.getSnapshot().enhanceStatus).toBe('idle')
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(focusComposer).toHaveBeenCalledTimes(2)
+
+    toPreview()
+    const dialog = screen.getByRole('dialog', { name: 'Enhance prompt' })
+    const mask = dialog.parentElement?.firstElementChild
+    if (mask === null || mask === undefined) throw new Error('expected a modal mask')
+    fireEvent.click(mask)
+    expect(store.getSnapshot().enhanceStatus).toBe('idle')
+    expect(insertText).not.toHaveBeenCalled()
+    expect(inputStore.getSnapshot().draft).toBe('make it better')
+    expect(focusComposer).toHaveBeenCalledTimes(3)
   })
 })
 
