@@ -72,6 +72,12 @@ The row appears only in the "+" card. Typing `/` does not list it, and a typed `
 
 The model sees a template body only inside an ordinary user message you chose to send after inserting and editing it, with each filled `[name]` placeholder replaced by the text you typed. Listing templates and inserting one into a draft cost no model tokens and change no model request.
 
+## Enhance prompt
+
+The "+" card also carries **Enhance prompt**, enabled while the draft is non-empty. It sends the whole draft to the Session's own model route in one auxiliary call — no Session event is appended and no tool can run — and shows a preview card with the original draft, the enhanced text, and a short list of changes. Nothing replaces your draft until you press Apply; if you type while an enhance runs, the preview turns stale instead of overwriting your typing, and the enhanced text stays copyable. After Apply, a Restore chip above the composer brings the original back until the message is sent.
+
+Three modes: **Rapikan** (default) makes the smallest clarity and structure edits; **Detail** additionally turns facts the draft is missing into new `[name]` placeholders, which the placeholder navigator then offers to fill; **Singkat** compresses while keeping every constraint, negation, and limit. An optional context toggle adds a bounded background package (Session title, project name, and the last two user messages, about 2,000 characters) so drafts like "continue the earlier one" resolve correctly. Every result is validated before it can be applied: existing placeholders and literal anchors (addresses, hashes, URLs, code spans) must survive character for character, and malformed model output fails closed with your draft untouched. Enhancing costs one model call on your Session's route; drafts over 32,000 characters are refused with the limit named.
+
 ## Known limitations
 
 - The **Use template** row lands at the end of the Commands section of the "+" card, because section lists are hardcoded and contributions have no ordering seat inside a section.

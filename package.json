@@ -1,7 +1,7 @@
 {
   "name": "@deepseek-ai/dsh-prompt-templates",
   "description": "Insert a prompt template from project or user Markdown files into the composer and fill its placeholders in place.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "icon": "./icon.svg",
   "license": "MIT",
   "type": "module",
@@ -72,6 +72,7 @@
     "@deepseek-ai/dsh-client-store": "*",
     "@deepseek-ai/dsh-client-ui-primitives": "*",
     "@deepseek-ai/dsh-home-paths": "*",
+    "@deepseek-ai/dsh-llm": "*",
     "@deepseek-ai/dsh-session": "*",
     "@deepseek-ai/dsh-typert-protocol": "*",
     "@deepseek-ai/schemastery": "*"
@@ -93,6 +94,7 @@
     "@deepseek-ai/dsh-client-ui-session": "*",
     "@deepseek-ai/dsh-client-ui-slots": "*",
     "@deepseek-ai/dsh-home-paths": "*",
+    "@deepseek-ai/dsh-llm": "*",
     "@deepseek-ai/dsh-plugin-manager": "*",
     "@deepseek-ai/dsh-session": "*",
     "@deepseek-ai/dsh-typert-generator": "*",

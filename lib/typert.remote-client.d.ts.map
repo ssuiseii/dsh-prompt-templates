@@ -1,1 +1,1 @@
-{"version":3,"file":"typert.remote-client.d.ts","names":["list"],"sources":["../src/index.ts"],"sourcesContent":[null],"mappings":";;;;;;;;;;IAgEQA,I;;;IAAAA,sB","ignoreList":[]}
+{"version":3,"file":"typert.remote-client.d.ts","names":["enhance","list"],"sources":["../src/index.ts"],"sourcesContent":[null],"mappings":";;;;;;;;;;IAiJQA,O;IAtCAC,I;;;IAsCAD,yB;IAtCAC,sB","ignoreList":[]}

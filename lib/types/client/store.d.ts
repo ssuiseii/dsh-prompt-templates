@@ -1,4 +1,4 @@
-/** Declared store shared by the template card and the placeholder navigator. */
+/** Declared store shared by the template card, the placeholder navigator, and the enhance preview. */
 import { type EngineStoreHandle } from '@deepseek-ai/dsh-client-store';
 /** One inserted template whose placeholders the navigator tracks. */
 export interface ActiveTemplateInstance {
@@ -7,12 +7,60 @@ export interface ActiveTemplateInstance {
     /** Unique placeholder names of the inserted template, in first-occurrence order. */
     readonly placeholders: readonly string[];
 }
-/** Viewing state shared across the two prompt-template entries of one Session. */
+/** Rewrite style one enhance run asks the Host for. */
+export type EnhanceMode = 'rapikan' | 'detail' | 'singkat';
+/** Lifecycle of the enhance preview card. */
+export type EnhanceStatus = 'idle' | 'running' | 'preview' | 'error';
+/** Draft snapshot one enhance run captured when it started. */
+export interface EnhanceCapture {
+    /** Clipboard-text draft the run rewrites; retries always re-run against this text. */
+    readonly original: string;
+    /** Input revision at capture; applying requires the live revision to still match. */
+    readonly draftRev: number;
+    /** Whether the captured draft held reference chips, which applying replaces with plain text. */
+    readonly hasReferences: boolean;
+    /** Rewrite style the run used. */
+    readonly mode: EnhanceMode;
+    /** Whether the run asked the Host to include bounded session context. */
+    readonly includeContext: boolean;
+}
+/** Host result one enhance run settles with. */
+export interface EnhanceResultData {
+    /** Rewritten draft text the preview offers to apply. */
+    readonly enhanced: string;
+    /** Short human-readable notes on what the rewrite changed. */
+    readonly changes: readonly string[];
+    /** Placeholder names the rewrite added for facts the draft was missing. */
+    readonly addedPlaceholders: readonly string[];
+}
+/** Viewing state shared across the prompt-template entries of one Session. */
 export interface PromptTemplatesState {
     /** Whether the template card is open. */
     cardOpen: boolean;
     /** The last inserted template, or null before any pick or after dismissal. */
     active: ActiveTemplateInstance | null;
+    /** Enhance card lifecycle; idle renders no card. */
+    enhanceStatus: EnhanceStatus;
+    /** Selected rewrite style; survives discards so the next run reuses it. */
+    enhanceMode: EnhanceMode;
+    /** Whether runs ask for bounded session context; survives discards like the mode. */
+    enhanceIncludeContext: boolean;
+    /** Draft text the current run captured; empty while idle. */
+    enhanceOriginal: string;
+    /** Rewritten text of the settled run; empty until a result lands. */
+    enhanceEnhanced: string;
+    /** Change notes of the settled run. */
+    enhanceChanges: string[];
+    /** Placeholder names the settled run added. */
+    enhanceAddedPlaceholders: string[];
+    /** Input revision the current run captured. */
+    enhanceDraftRev: number;
+    /** Whether the captured draft held reference chips. */
+    enhanceHasReferences: boolean;
+    /** Host failure message of the current run, or null outside the error state. */
+    enhanceErrorMessage: string | null;
+    /** Draft text from before the last applied enhance, kept for one restore until the message sends. */
+    appliedOriginal: string | null;
 }
 /** Declared write set for the prompt-template entries. */
 type PromptTemplatesActions = {
@@ -20,10 +68,18 @@ type PromptTemplatesActions = {
     closeCard: (draft: PromptTemplatesState) => void;
     setActive: (draft: PromptTemplatesState, active: ActiveTemplateInstance) => void;
     clearActive: (draft: PromptTemplatesState) => void;
+    startEnhance: (draft: PromptTemplatesState, capture: EnhanceCapture) => void;
+    setEnhanceResult: (draft: PromptTemplatesState, result: EnhanceResultData) => void;
+    setEnhanceError: (draft: PromptTemplatesState, message: string) => void;
+    setEnhanceMode: (draft: PromptTemplatesState, mode: EnhanceMode) => void;
+    setIncludeContext: (draft: PromptTemplatesState, includeContext: boolean) => void;
+    discardEnhance: (draft: PromptTemplatesState) => void;
+    markApplied: (draft: PromptTemplatesState, original: string) => void;
+    clearApplied: (draft: PromptTemplatesState) => void;
 };
 /**
- * Declare the per-Session card and active-template state.
- * @returns the store handle shared by the card and navigator registrations.
+ * Declare the per-Session card, active-template, and enhance state.
+ * @returns the store handle shared by every prompt-template registration.
  */
 export declare function createPromptTemplatesStore(): EngineStoreHandle<PromptTemplatesState, PromptTemplatesActions>;
 /** Shared prompt-template store handle type. */

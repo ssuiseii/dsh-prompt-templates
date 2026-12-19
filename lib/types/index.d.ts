@@ -1,15 +1,20 @@
 import { Context } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
-import type { PromptTemplateCatalog, PromptTemplatesListRequest } from './types.ts';
+import type { PromptEnhanceRequest, PromptEnhanceResult, PromptTemplateCatalog, PromptTemplatesListRequest } from './types.ts';
 export type * from './types.ts';
+declare module '@deepseek-ai/dsh-llm/types' {
+    interface LlmRequestPurposeMap {
+        'prompt-enhance': true;
+    }
+}
 declare module '@deepseek-ai/cordis' {
     interface Context {
         /** Experimental prompt-template Remote controller. */
         promptTemplates: PromptTemplatesController;
     }
 }
-/** Discovery bounds and the user prompt root location. */
+/** Discovery bounds, the user prompt root location, and enhancement limits and routing. */
 export interface Config {
     /** DeepSeek Harness home holding `prompts/`; defaults to `$DSH_HOME` or `~/.dsh`. */
     dshHome?: string;
@@ -17,14 +22,29 @@ export interface Config {
     maxFilesPerRoot: number;
     /** Maximum size, in bytes, of one template file. */
     maxFileBytes: number;
+    /** Maximum draft length, in characters, one enhancement accepts. */
+    maxDraftChars: number;
+    /** Maximum model output tokens one enhancement requests. */
+    maxResultTokens: number;
+    /** Provider route override for enhancement; set together with `enhanceModel` or not at all. */
+    enhanceProvider?: string;
+    /** Model override for enhancement; set together with `enhanceProvider` or not at all. */
+    enhanceModel?: string;
+    /** Reasoning effort passed to enhancement calls; omitted from the call when unset. */
+    enhanceReasoningEffort?: string;
 }
-/** Prompt-template calls read template files only; they activate no Agent and append no Session event. */
+/** Listing reads template files only; enhancement rewrites one draft through the model stream. Neither activates an Agent nor appends a Session event. */
 export default class PromptTemplatesController extends TypertRemoteService {
     static inject: string[];
     static Config: z<Partial<Config>, Config>;
     private readonly dshHome;
     private readonly maxFilesPerRoot;
     private readonly maxFileBytes;
+    private readonly maxDraftChars;
+    private readonly maxResultTokens;
+    private readonly enhanceProvider;
+    private readonly enhanceModel;
+    private readonly enhanceReasoningEffort;
     constructor(ctx: Context, config: Config);
     /**
      * List the prompt templates visible to one Session, project templates
@@ -36,5 +56,24 @@ export default class PromptTemplatesController extends TypertRemoteService {
      * @throws RemoteError when no live Session has the requested identity.
      */
     list(request: PromptTemplatesListRequest, signal: AbortSignal): Promise<PromptTemplateCatalog>;
+    /**
+     * Rewrite one composer draft through the Session's model route in a single
+     * tool-free call. The draft travels as data inside the request and no
+     * Session event records it; the rewritten text returns only after the
+     * model's reply parses and passes validation, so every failure leaves the
+     * caller's draft untouched.
+     * @param request - Session, draft text, rewrite mode, and context choice.
+     * @param signal - Client cancellation; it stops the model call in flight.
+     * @returns the validated rewrite with its change notes and added placeholders.
+     * @throws RemoteError `promptTemplates/session-not-found` when no live Session has the requested identity.
+     * @throws RemoteError `prompt-templates/draft-too-large` when the draft exceeds the configured character limit.
+     * @throws RemoteError `prompt-templates/no-route` when neither configuration nor the Session names a model route.
+     * @throws RemoteError `prompt-templates/enhance-failed` when the draft is empty, the model call fails, or its output fails parsing or validation.
+     */
+    enhance(request: PromptEnhanceRequest, signal: AbortSignal): Promise<PromptEnhanceResult>;
+    /** The configured override route, else the route of the Session's latest request header. */
+    private enhanceRoute;
+    /** Gather the background pieces one Session can offer; an unavailable piece is omitted. */
+    private contextPackage;
 }
 //# sourceMappingURL=index.d.ts.map
