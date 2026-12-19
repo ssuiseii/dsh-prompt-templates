@@ -353,8 +353,73 @@ it('rejects a reply with no text block', async () => {
   })
 })
 
-it('fails with no-route when the Session has no request header route', async () => {
+it('fails with no-route when no override, request header, or default selection names a route', async () => {
   const { ctx, adapter } = await fixture()
+  ctx.sessions.create(SessionId('main'))
+  await expect(ctx.promptTemplates.enhance({
+    sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
+  }, never)).rejects.toMatchObject({
+    code: 'prompt-templates/no-route',
+    message: 'No model route is available for this Session yet; choose a model for this Session, then enhance the draft again',
+    details: { reason: 'no-route' },
+  })
+  expect(adapter.requests).toEqual([])
+})
+
+it('enhances a fresh Session through the default model selection, with its reasoning effort', async () => {
+  const { ctx, adapter } = await fixture({}, [
+    textChunks(jsonReply('Rapikan prompt ini menjadi instruksi yang jelas.')),
+  ])
+  ctx.provide('agentDefaultModel', {
+    currentSelection: () => ({ provider: 'scripted', model: 'default-model', reasoningEffort: 'high' }),
+  })
+  ctx.sessions.create(SessionId('main'))
+  const result = await ctx.promptTemplates.enhance({
+    sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
+  }, never)
+  expect(result.enhanced).toContain('instruksi yang jelas')
+  expect(adapter.requests).toHaveLength(1)
+  expect(adapter.requests[0]?.provider).toBe('scripted')
+  expect(adapter.requests[0]?.model).toBe('default-model')
+  expect(adapter.requests[0]?.reasoningEffort).toBe('high')
+})
+
+it('lets the configured reasoning effort win over the default selection effort', async () => {
+  const { ctx, adapter } = await fixture({ enhanceReasoningEffort: 'low' }, [
+    textChunks(jsonReply('Rapikan prompt ini menjadi instruksi yang jelas.')),
+  ])
+  ctx.provide('agentDefaultModel', {
+    currentSelection: () => ({ provider: 'scripted', model: 'default-model', reasoningEffort: 'high' }),
+  })
+  ctx.sessions.create(SessionId('main'))
+  await ctx.promptTemplates.enhance({
+    sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
+  }, never)
+  expect(adapter.requests[0]?.model).toBe('default-model')
+  expect(adapter.requests[0]?.reasoningEffort).toBe('low')
+})
+
+it('prefers the Session request header route over the default model selection', async () => {
+  const { ctx, adapter } = await fixture({}, [
+    textChunks(jsonReply('Rapikan prompt ini menjadi instruksi yang jelas.')),
+  ])
+  ctx.provide('agentDefaultModel', {
+    currentSelection: () => ({ provider: 'scripted', model: 'default-model', reasoningEffort: 'high' }),
+  })
+  routedSession(ctx)
+  await ctx.promptTemplates.enhance({
+    sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
+  }, never)
+  expect(adapter.requests[0]?.provider).toBe('scripted')
+  expect(adapter.requests[0]?.model).toBe('scripted-model')
+  expect(adapter.requests[0]?.reasoningEffort).toBeUndefined()
+})
+
+it('fails with no-route when the default model selection names no route', async () => {
+  const { ctx, adapter } = await fixture()
+  ctx.provide('agentDefaultModel', {
+    currentSelection: () => ({ provider: '', model: '' }),
+  })
   ctx.sessions.create(SessionId('main'))
   await expect(ctx.promptTemplates.enhance({
     sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
@@ -363,6 +428,21 @@ it('fails with no-route when the Session has no request header route', async () 
     details: { reason: 'no-route' },
   })
   expect(adapter.requests).toEqual([])
+})
+
+it('activates and serves listing and header-routed enhancement without a default-model service', async () => {
+  const { ctx, adapter } = await fixture({}, [
+    textChunks(jsonReply('Rapikan prompt ini menjadi instruksi yang jelas.')),
+  ])
+  expect(ctx.get('agentDefaultModel')).toBeUndefined()
+  routedSession(ctx)
+  const catalog = await ctx.promptTemplates.list({ sessionId: SessionId('main') }, never)
+  expect(catalog.templates.map(template => template.name)).toEqual(['review', 'summarize'])
+  const result = await ctx.promptTemplates.enhance({
+    sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
+  }, never)
+  expect(result.enhanced).toContain('instruksi yang jelas')
+  expect(adapter.requests[0]?.model).toBe('scripted-model')
 })
 
 it('propagates Client cancellation mid-stream', async () => {
@@ -493,12 +573,15 @@ it('truncates the context package to its budget', async () => {
   expect(text).toContain('Project: project')
 })
 
-it('uses the configured route override instead of the Session route', async () => {
+it('uses the configured route override instead of the Session route and the default selection', async () => {
   const { ctx, adapter } = await fixture(
     { enhanceProvider: 'override', enhanceModel: 'override-model' },
     [textChunks(jsonReply('Rapikan prompt ini menjadi instruksi yang jelas.'))],
   )
-  ctx.sessions.create(SessionId('main'))
+  ctx.provide('agentDefaultModel', {
+    currentSelection: () => ({ provider: 'scripted', model: 'default-model', reasoningEffort: 'high' }),
+  })
+  routedSession(ctx)
   const result = await ctx.promptTemplates.enhance({
     sessionId: SessionId('main'), draft: 'rapikan prompt ini', mode: 'rapikan', includeContext: false,
   }, never)

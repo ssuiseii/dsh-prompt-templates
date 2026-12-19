@@ -11,7 +11,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
             readonly reason: string;
             readonly limit: number;
         };
-        /** The Session has no model route to enhance with; sending one message first resolves it. */
+        /** No model route is available for this Session yet; choosing a model for the Session resolves it. */
         'prompt-templates/no-route': {
             readonly reason: string;
         };

@@ -67,11 +67,18 @@ export default class PromptTemplatesController extends TypertRemoteService {
      * @returns the validated rewrite with its change notes and added placeholders.
      * @throws RemoteError `promptTemplates/session-not-found` when no live Session has the requested identity.
      * @throws RemoteError `prompt-templates/draft-too-large` when the draft exceeds the configured character limit.
-     * @throws RemoteError `prompt-templates/no-route` when neither configuration nor the Session names a model route.
+     * @throws RemoteError `prompt-templates/no-route` when no configuration override, Session request header, or default model selection names a model route.
      * @throws RemoteError `prompt-templates/enhance-failed` when the draft is empty, the model call fails, or its output fails parsing or validation.
      */
     enhance(request: PromptEnhanceRequest, signal: AbortSignal): Promise<PromptEnhanceResult>;
-    /** The configured override route, else the route of the Session's latest request header. */
+    /**
+     * Resolve the route one enhancement call runs on, in order: the configured
+     * override pair, the Session's latest request header, then the deployment's
+     * default model selection, which also covers a Session that has not sent a
+     * routed request yet. The configured reasoning effort wins on every route;
+     * a route from the default selection carries that selection's effort when
+     * configuration sets none.
+     */
     private enhanceRoute;
     /** Gather the background pieces one Session can offer; an unavailable piece is omitted. */
     private contextPackage;

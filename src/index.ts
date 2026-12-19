@@ -139,7 +139,7 @@ export default class PromptTemplatesController extends TypertRemoteService {
    * @returns the validated rewrite with its change notes and added placeholders.
    * @throws RemoteError `promptTemplates/session-not-found` when no live Session has the requested identity.
    * @throws RemoteError `prompt-templates/draft-too-large` when the draft exceeds the configured character limit.
-   * @throws RemoteError `prompt-templates/no-route` when neither configuration nor the Session names a model route.
+   * @throws RemoteError `prompt-templates/no-route` when no configuration override, Session request header, or default model selection names a model route.
    * @throws RemoteError `prompt-templates/enhance-failed` when the draft is empty, the model call fails, or its output fails parsing or validation.
    */
   @Remote({ resources: { session: request => request.sessionId } })
@@ -174,7 +174,7 @@ export default class PromptTemplatesController extends TypertRemoteService {
     if (route === undefined) {
       throw new RemoteError(
         'prompt-templates/no-route',
-        'This Session has no model route yet; send one message in the Session first, then enhance the draft again',
+        'No model route is available for this Session yet; choose a model for this Session, then enhance the draft again',
         { reason: 'no-route' },
       )
     }
@@ -189,9 +189,9 @@ export default class PromptTemplatesController extends TypertRemoteService {
       messages: [{ role: 'user', content: [{ type: 'text', text: buildEnhanceUserMessage(draft, contextPackage) }] }],
       temperature: 0.2,
       maxTokens: this.maxResultTokens,
-      ...this.enhanceReasoningEffort === undefined
+      ...route.reasoningEffort === undefined
         ? {}
-        : { reasoningEffort: ReasoningEffortId(this.enhanceReasoningEffort) },
+        : { reasoningEffort: ReasoningEffortId(route.reasoningEffort) },
       sessionId: request.sessionId,
       purpose: 'prompt-enhance',
       signal,
@@ -218,14 +218,38 @@ export default class PromptTemplatesController extends TypertRemoteService {
     return { enhanced, changes: parsed.changes, addedPlaceholders: validation.addedPlaceholders }
   }
 
-  /** The configured override route, else the route of the Session's latest request header. */
-  private enhanceRoute(session: Session): { provider: string; model: string } | undefined {
+  /**
+   * Resolve the route one enhancement call runs on, in order: the configured
+   * override pair, the Session's latest request header, then the deployment's
+   * default model selection, which also covers a Session that has not sent a
+   * routed request yet. The configured reasoning effort wins on every route;
+   * a route from the default selection carries that selection's effort when
+   * configuration sets none.
+   */
+  private enhanceRoute(session: Session): EnhanceRoute | undefined {
     if (this.enhanceProvider !== undefined && this.enhanceModel !== undefined) {
-      return { provider: this.enhanceProvider, model: this.enhanceModel }
+      return {
+        provider: this.enhanceProvider,
+        model: this.enhanceModel,
+        ...this.enhanceReasoningEffort === undefined ? {} : { reasoningEffort: this.enhanceReasoningEffort },
+      }
     }
     const config = session.requestHeader()?.config
-    if (config === undefined || config.provider.length === 0 || config.model.length === 0) return undefined
-    return { provider: config.provider, model: config.model }
+    if (config !== undefined && config.provider.length > 0 && config.model.length > 0) {
+      return {
+        provider: config.provider,
+        model: config.model,
+        ...this.enhanceReasoningEffort === undefined ? {} : { reasoningEffort: this.enhanceReasoningEffort },
+      }
+    }
+    const selection = (this.ctx.get('agentDefaultModel') as DefaultModelLookup | undefined)?.currentSelection()
+    if (selection === undefined || selection.provider.length === 0 || selection.model.length === 0) return undefined
+    const reasoningEffort = this.enhanceReasoningEffort ?? selection.reasoningEffort
+    return {
+      provider: selection.provider,
+      model: selection.model,
+      ...reasoningEffort === undefined ? {} : { reasoningEffort },
+    }
   }
 
   /** Gather the background pieces one Session can offer; an unavailable piece is omitted. */
@@ -264,6 +288,22 @@ export default class PromptTemplatesController extends TypertRemoteService {
     }
     return buildContextPackage(pieces)
   }
+}
+
+/** One resolved enhancement route, with the reasoning effort its source carries. */
+interface EnhanceRoute {
+  readonly provider: string
+  readonly model: string
+  readonly reasoningEffort?: string
+}
+
+/**
+ * Structural face of the optional default-model service, read without
+ * depending on it, so the controller still activates where no deployment
+ * registers one.
+ */
+interface DefaultModelLookup {
+  currentSelection(): { readonly provider: string; readonly model: string; readonly reasoningEffort?: string }
 }
 
 /** Structural face of the optional session-title service, read without depending on it. */
